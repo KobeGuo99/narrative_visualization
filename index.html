@@ -1,0 +1,344 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Horsepower vs. Fuel Economy - A Narrative Visualization</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.9.0/d3.min.js"></script>
+<style>
+  body {
+    font-family: Arial, Helvetica, sans-serif;
+    max-width: 900px;
+    margin: 30px auto;
+    color: #222;
+  }
+  h1 {
+    font-size: 24px;
+    margin-bottom: 4px;
+  }
+  #subtitle {
+    color: #555;
+    margin-top: 0;
+    margin-bottom: 20px;
+  }
+  #annotation-text {
+    background: #f2f2f2;
+    border-left: 4px solid #333;
+    padding: 10px 14px;
+    margin-bottom: 10px;
+    min-height: 40px;
+  }
+  #controls {
+    margin-bottom: 10px;
+  }
+  button {
+    padding: 6px 14px;
+    margin-right: 8px;
+    cursor: pointer;
+  }
+  button:disabled {
+    cursor: default;
+    opacity: 0.5;
+  }
+  #scene-indicator {
+    font-size: 13px;
+    color: #666;
+    margin-bottom: 10px;
+  }
+  #filter-row {
+    margin-bottom: 10px;
+  }
+  svg {
+    border: 1px solid #ccc;
+  }
+  .tooltip {
+    position: absolute;
+    background: white;
+    border: 1px solid #999;
+    padding: 6px 8px;
+    font-size: 12px;
+    pointer-events: none;
+    display: none;
+  }
+  .axis-label {
+    font-size: 12px;
+  }
+  .legend text {
+    font-size: 11px;
+  }
+</style>
+</head>
+<body>
+
+<h1>Horsepower vs. Fuel Economy: How Origin Shaped 1970s-80s Cars</h1>
+<p id="subtitle">A narrative visualization of 392 model year 1970-1982 vehicles (source: vega-datasets cars.json), built with D3.js for CS 416</p>
+
+<div id="scene-indicator"></div>
+<div id="annotation-text"></div>
+<div id="filter-row"></div>
+<div id="controls">
+  <button id="prevBtn">Back</button>
+  <button id="nextBtn">Next</button>
+</div>
+
+<svg id="chart" width="760" height="440"></svg>
+<div class="tooltip" id="tooltip"></div>
+
+<script>
+// 392 cars from vega-datasets cars.json (rows missing hp/mpg removed).
+// Pasted inline so the page works on GitHub Pages with no data fetch.
+const data = [{"name":"chevrolet chevelle malibu","cyl":8,"hp":130,"mpg":18,"origin":"USA","year":1970},{"name":"buick skylark 320","cyl":8,"hp":165,"mpg":15,"origin":"USA","year":1970},{"name":"plymouth satellite","cyl":8,"hp":150,"mpg":18,"origin":"USA","year":1970},{"name":"amc rebel sst","cyl":8,"hp":150,"mpg":16,"origin":"USA","year":1970},{"name":"ford torino","cyl":8,"hp":140,"mpg":17,"origin":"USA","year":1970},{"name":"ford galaxie 500","cyl":8,"hp":198,"mpg":15,"origin":"USA","year":1970},{"name":"chevrolet impala","cyl":8,"hp":220,"mpg":14,"origin":"USA","year":1970},{"name":"plymouth fury iii","cyl":8,"hp":215,"mpg":14,"origin":"USA","year":1970},{"name":"pontiac catalina","cyl":8,"hp":225,"mpg":14,"origin":"USA","year":1970},{"name":"amc ambassador dpl","cyl":8,"hp":190,"mpg":15,"origin":"USA","year":1970},{"name":"dodge challenger se","cyl":8,"hp":170,"mpg":15,"origin":"USA","year":1970},{"name":"plymouth 'cuda 340","cyl":8,"hp":160,"mpg":14,"origin":"USA","year":1970},{"name":"chevrolet monte carlo","cyl":8,"hp":150,"mpg":15,"origin":"USA","year":1970},{"name":"buick estate wagon (sw)","cyl":8,"hp":225,"mpg":14,"origin":"USA","year":1970},{"name":"toyota corona mark ii","cyl":4,"hp":95,"mpg":24,"origin":"Japan","year":1970},{"name":"plymouth duster","cyl":6,"hp":95,"mpg":22,"origin":"USA","year":1970},{"name":"amc hornet","cyl":6,"hp":97,"mpg":18,"origin":"USA","year":1970},{"name":"ford maverick","cyl":6,"hp":85,"mpg":21,"origin":"USA","year":1970},{"name":"datsun pl510","cyl":4,"hp":88,"mpg":27,"origin":"Japan","year":1970},{"name":"volkswagen 1131 deluxe sedan","cyl":4,"hp":46,"mpg":26,"origin":"Europe","year":1970},{"name":"peugeot 504","cyl":4,"hp":87,"mpg":25,"origin":"Europe","year":1970},{"name":"audi 100 ls","cyl":4,"hp":90,"mpg":24,"origin":"Europe","year":1970},{"name":"saab 99e","cyl":4,"hp":95,"mpg":25,"origin":"Europe","year":1970},{"name":"bmw 2002","cyl":4,"hp":113,"mpg":26,"origin":"Europe","year":1970},{"name":"amc gremlin","cyl":6,"hp":90,"mpg":21,"origin":"USA","year":1970},{"name":"ford f250","cyl":8,"hp":215,"mpg":10,"origin":"USA","year":1970},{"name":"chevy c20","cyl":8,"hp":200,"mpg":10,"origin":"USA","year":1970},{"name":"dodge d200","cyl":8,"hp":210,"mpg":11,"origin":"USA","year":1970},{"name":"hi 1200d","cyl":8,"hp":193,"mpg":9,"origin":"USA","year":1970},{"name":"datsun pl510","cyl":4,"hp":88,"mpg":27,"origin":"Japan","year":1971},{"name":"chevrolet vega 2300","cyl":4,"hp":90,"mpg":28,"origin":"USA","year":1971},{"name":"toyota corona","cyl":4,"hp":95,"mpg":25,"origin":"Japan","year":1971},{"name":"amc gremlin","cyl":6,"hp":100,"mpg":19,"origin":"USA","year":1971},{"name":"plymouth satellite custom","cyl":6,"hp":105,"mpg":16,"origin":"USA","year":1971},{"name":"chevrolet chevelle malibu","cyl":6,"hp":100,"mpg":17,"origin":"USA","year":1971},{"name":"ford torino 500","cyl":6,"hp":88,"mpg":19,"origin":"USA","year":1971},{"name":"amc matador","cyl":6,"hp":100,"mpg":18,"origin":"USA","year":1971},{"name":"chevrolet impala","cyl":8,"hp":165,"mpg":14,"origin":"USA","year":1971},{"name":"pontiac catalina brougham","cyl":8,"hp":175,"mpg":14,"origin":"USA","year":1971},{"name":"ford galaxie 500","cyl":8,"hp":153,"mpg":14,"origin":"USA","year":1971},{"name":"plymouth fury iii","cyl":8,"hp":150,"mpg":14,"origin":"USA","year":1971},{"name":"dodge monaco (sw)","cyl":8,"hp":180,"mpg":12,"origin":"USA","year":1971},{"name":"ford country squire (sw)","cyl":8,"hp":170,"mpg":13,"origin":"USA","year":1971},{"name":"pontiac safari (sw)","cyl":8,"hp":175,"mpg":13,"origin":"USA","year":1971},{"name":"amc hornet sportabout (sw)","cyl":6,"hp":110,"mpg":18,"origin":"USA","year":1971},{"name":"chevrolet vega (sw)","cyl":4,"hp":72,"mpg":22,"origin":"USA","year":1971},{"name":"pontiac firebird","cyl":6,"hp":100,"mpg":19,"origin":"USA","year":1971},{"name":"ford mustang","cyl":6,"hp":88,"mpg":18,"origin":"USA","year":1971},{"name":"mercury capri 2000","cyl":4,"hp":86,"mpg":23,"origin":"USA","year":1971},{"name":"opel 1900","cyl":4,"hp":90,"mpg":28,"origin":"Europe","year":1971},{"name":"peugeot 304","cyl":4,"hp":70,"mpg":30,"origin":"Europe","year":1971},{"name":"fiat 124b","cyl":4,"hp":76,"mpg":30,"origin":"Europe","year":1971},{"name":"toyota corolla 1200","cyl":4,"hp":65,"mpg":31,"origin":"Japan","year":1971},{"name":"datsun 1200","cyl":4,"hp":69,"mpg":35,"origin":"Japan","year":1971},{"name":"volkswagen model 111","cyl":4,"hp":60,"mpg":27,"origin":"Europe","year":1971},{"name":"plymouth cricket","cyl":4,"hp":70,"mpg":26,"origin":"USA","year":1971},{"name":"toyota corona hardtop","cyl":4,"hp":95,"mpg":24,"origin":"Japan","year":1972},{"name":"dodge colt hardtop","cyl":4,"hp":80,"mpg":25,"origin":"USA","year":1972},{"name":"volkswagen type 3","cyl":4,"hp":54,"mpg":23,"origin":"Europe","year":1972},{"name":"chevrolet vega","cyl":4,"hp":90,"mpg":20,"origin":"USA","year":1972},{"name":"ford pinto runabout","cyl":4,"hp":86,"mpg":21,"origin":"USA","year":1972},{"name":"chevrolet impala","cyl":8,"hp":165,"mpg":13,"origin":"USA","year":1972},{"name":"pontiac catalina","cyl":8,"hp":175,"mpg":14,"origin":"USA","year":1972},{"name":"plymouth fury iii","cyl":8,"hp":150,"mpg":15,"origin":"USA","year":1972},{"name":"ford galaxie 500","cyl":8,"hp":153,"mpg":14,"origin":"USA","year":1972},{"name":"amc ambassador sst","cyl":8,"hp":150,"mpg":17,"origin":"USA","year":1972},{"name":"mercury marquis","cyl":8,"hp":208,"mpg":11,"origin":"USA","year":1972},{"name":"buick lesabre custom","cyl":8,"hp":155,"mpg":13,"origin":"USA","year":1972},{"name":"oldsmobile delta 88 royale","cyl":8,"hp":160,"mpg":12,"origin":"USA","year":1972},{"name":"chrysler newport royal","cyl":8,"hp":190,"mpg":13,"origin":"USA","year":1972},{"name":"mazda rx2 coupe","cyl":3,"hp":97,"mpg":19,"origin":"Japan","year":1972},{"name":"amc matador (sw)","cyl":8,"hp":150,"mpg":15,"origin":"USA","year":1972},{"name":"chevrolet chevelle concours (sw)","cyl":8,"hp":130,"mpg":13,"origin":"USA","year":1972},{"name":"ford gran torino (sw)","cyl":8,"hp":140,"mpg":13,"origin":"USA","year":1972},{"name":"plymouth satellite custom (sw)","cyl":8,"hp":150,"mpg":14,"origin":"USA","year":1972},{"name":"volvo 145e (sw)","cyl":4,"hp":112,"mpg":18,"origin":"Europe","year":1972},{"name":"volkswagen 411 (sw)","cyl":4,"hp":76,"mpg":22,"origin":"Europe","year":1972},{"name":"peugeot 504 (sw)","cyl":4,"hp":87,"mpg":21,"origin":"Europe","year":1972},{"name":"renault 12 (sw)","cyl":4,"hp":69,"mpg":26,"origin":"Europe","year":1972},{"name":"ford pinto (sw)","cyl":4,"hp":86,"mpg":22,"origin":"USA","year":1972},{"name":"datsun 510 (sw)","cyl":4,"hp":92,"mpg":28,"origin":"Japan","year":1972},{"name":"toyouta corona mark ii (sw)","cyl":4,"hp":97,"mpg":23,"origin":"Japan","year":1972},{"name":"dodge colt (sw)","cyl":4,"hp":80,"mpg":28,"origin":"USA","year":1972},{"name":"toyota corolla 1600 (sw)","cyl":4,"hp":88,"mpg":27,"origin":"Japan","year":1972},{"name":"buick century 350","cyl":8,"hp":175,"mpg":13,"origin":"USA","year":1973},{"name":"amc matador","cyl":8,"hp":150,"mpg":14,"origin":"USA","year":1973},{"name":"chevrolet malibu","cyl":8,"hp":145,"mpg":13,"origin":"USA","year":1973},{"name":"ford gran torino","cyl":8,"hp":137,"mpg":14,"origin":"USA","year":1973},{"name":"dodge coronet custom","cyl":8,"hp":150,"mpg":15,"origin":"USA","year":1973},{"name":"mercury marquis brougham","cyl":8,"hp":198,"mpg":12,"origin":"USA","year":1973},{"name":"chevrolet caprice classic","cyl":8,"hp":150,"mpg":13,"origin":"USA","year":1973},{"name":"ford ltd","cyl":8,"hp":158,"mpg":13,"origin":"USA","year":1973},{"name":"plymouth fury gran sedan","cyl":8,"hp":150,"mpg":14,"origin":"USA","year":1973},{"name":"chrysler new yorker brougham","cyl":8,"hp":215,"mpg":13,"origin":"USA","year":1973},{"name":"buick electra 225 custom","cyl":8,"hp":225,"mpg":12,"origin":"USA","year":1973},{"name":"amc ambassador brougham","cyl":8,"hp":175,"mpg":13,"origin":"USA","year":1973},{"name":"plymouth valiant","cyl":6,"hp":105,"mpg":18,"origin":"USA","year":1973},{"name":"chevrolet nova custom","cyl":6,"hp":100,"mpg":16,"origin":"USA","year":1973},{"name":"amc hornet","cyl":6,"hp":100,"mpg":18,"origin":"USA","year":1973},{"name":"ford maverick","cyl":6,"hp":88,"mpg":18,"origin":"USA","year":1973},{"name":"plymouth duster","cyl":6,"hp":95,"mpg":23,"origin":"USA","year":1973},{"name":"volkswagen super beetle","cyl":4,"hp":46,"mpg":26,"origin":"Europe","year":1973},{"name":"chevrolet impala","cyl":8,"hp":150,"mpg":11,"origin":"USA","year":1973},{"name":"ford country","cyl":8,"hp":167,"mpg":12,"origin":"USA","year":1973},{"name":"plymouth custom suburb","cyl":8,"hp":170,"mpg":13,"origin":"USA","year":1973},{"name":"oldsmobile vista cruiser","cyl":8,"hp":180,"mpg":12,"origin":"USA","year":1973},{"name":"amc gremlin","cyl":6,"hp":100,"mpg":18,"origin":"USA","year":1973},{"name":"toyota carina","cyl":4,"hp":88,"mpg":20,"origin":"Japan","year":1973},{"name":"chevrolet vega","cyl":4,"hp":72,"mpg":21,"origin":"USA","year":1973},{"name":"datsun 610","cyl":4,"hp":94,"mpg":22,"origin":"Japan","year":1973},{"name":"maxda rx3","cyl":3,"hp":90,"mpg":18,"origin":"Japan","year":1973},{"name":"ford pinto","cyl":4,"hp":85,"mpg":19,"origin":"USA","year":1973},{"name":"mercury capri v6","cyl":6,"hp":107,"mpg":21,"origin":"USA","year":1973},{"name":"fiat 124 sport coupe","cyl":4,"hp":90,"mpg":26,"origin":"Europe","year":1973},{"name":"chevrolet monte carlo s","cyl":8,"hp":145,"mpg":15,"origin":"USA","year":1973},{"name":"pontiac grand prix","cyl":8,"hp":230,"mpg":16,"origin":"USA","year":1973},{"name":"fiat 128","cyl":4,"hp":49,"mpg":29,"origin":"Europe","year":1973},{"name":"opel manta","cyl":4,"hp":75,"mpg":24,"origin":"Europe","year":1973},{"name":"audi 100ls","cyl":4,"hp":91,"mpg":20,"origin":"Europe","year":1973},{"name":"volvo 144ea","cyl":4,"hp":112,"mpg":19,"origin":"Europe","year":1973},{"name":"dodge dart custom","cyl":8,"hp":150,"mpg":15,"origin":"USA","year":1973},{"name":"saab 99le","cyl":4,"hp":110,"mpg":24,"origin":"Europe","year":1973},{"name":"toyota mark ii","cyl":6,"hp":122,"mpg":20,"origin":"Japan","year":1973},{"name":"oldsmobile omega","cyl":8,"hp":180,"mpg":11,"origin":"USA","year":1973},{"name":"plymouth duster","cyl":6,"hp":95,"mpg":20,"origin":"USA","year":1974},{"name":"amc hornet","cyl":6,"hp":100,"mpg":19,"origin":"USA","year":1974},{"name":"chevrolet nova","cyl":6,"hp":100,"mpg":15,"origin":"USA","year":1974},{"name":"datsun b210","cyl":4,"hp":67,"mpg":31,"origin":"Japan","year":1974},{"name":"ford pinto","cyl":4,"hp":80,"mpg":26,"origin":"USA","year":1974},{"name":"toyota corolla 1200","cyl":4,"hp":65,"mpg":32,"origin":"Japan","year":1974},{"name":"chevrolet vega","cyl":4,"hp":75,"mpg":25,"origin":"USA","year":1974},{"name":"chevrolet chevelle malibu classic","cyl":6,"hp":100,"mpg":16,"origin":"USA","year":1974},{"name":"amc matador","cyl":6,"hp":110,"mpg":16,"origin":"USA","year":1974},{"name":"plymouth satellite sebring","cyl":6,"hp":105,"mpg":18,"origin":"USA","year":1974},{"name":"ford gran torino","cyl":8,"hp":140,"mpg":16,"origin":"USA","year":1974},{"name":"buick century luxus (sw)","cyl":8,"hp":150,"mpg":13,"origin":"USA","year":1974},{"name":"dodge coronet custom (sw)","cyl":8,"hp":150,"mpg":14,"origin":"USA","year":1974},{"name":"ford gran torino (sw)","cyl":8,"hp":140,"mpg":14,"origin":"USA","year":1974},{"name":"amc matador (sw)","cyl":8,"hp":150,"mpg":14,"origin":"USA","year":1974},{"name":"audi fox","cyl":4,"hp":83,"mpg":29,"origin":"Europe","year":1974},{"name":"volkswagen dasher","cyl":4,"hp":67,"mpg":26,"origin":"Europe","year":1974},{"name":"opel manta","cyl":4,"hp":78,"mpg":26,"origin":"Europe","year":1974},{"name":"toyota corona","cyl":4,"hp":52,"mpg":31,"origin":"Japan","year":1974},{"name":"datsun 710","cyl":4,"hp":61,"mpg":32,"origin":"Japan","year":1974},{"name":"dodge colt","cyl":4,"hp":75,"mpg":28,"origin":"USA","year":1974},{"name":"fiat 128","cyl":4,"hp":75,"mpg":24,"origin":"Europe","year":1974},{"name":"fiat 124 tc","cyl":4,"hp":75,"mpg":26,"origin":"Europe","year":1974},{"name":"honda civic","cyl":4,"hp":97,"mpg":24,"origin":"Japan","year":1974},{"name":"subaru","cyl":4,"hp":93,"mpg":26,"origin":"Japan","year":1974},{"name":"fiat x1.9","cyl":4,"hp":67,"mpg":31,"origin":"Europe","year":1974},{"name":"plymouth valiant custom","cyl":6,"hp":95,"mpg":19,"origin":"USA","year":1975},{"name":"chevrolet nova","cyl":6,"hp":105,"mpg":18,"origin":"USA","year":1975},{"name":"mercury monarch","cyl":6,"hp":72,"mpg":15,"origin":"USA","year":1975},{"name":"ford maverick","cyl":6,"hp":72,"mpg":15,"origin":"USA","year":1975},{"name":"pontiac catalina","cyl":8,"hp":170,"mpg":16,"origin":"USA","year":1975},{"name":"chevrolet bel air","cyl":8,"hp":145,"mpg":15,"origin":"USA","year":1975},{"name":"plymouth grand fury","cyl":8,"hp":150,"mpg":16,"origin":"USA","year":1975},{"name":"ford ltd","cyl":8,"hp":148,"mpg":14,"origin":"USA","year":1975},{"name":"buick century","cyl":6,"hp":110,"mpg":17,"origin":"USA","year":1975},{"name":"chevroelt chevelle malibu","cyl":6,"hp":105,"mpg":16,"origin":"USA","year":1975},{"name":"amc matador","cyl":6,"hp":110,"mpg":15,"origin":"USA","year":1975},{"name":"plymouth fury","cyl":6,"hp":95,"mpg":18,"origin":"USA","year":1975},{"name":"buick skyhawk","cyl":6,"hp":110,"mpg":21,"origin":"USA","year":1975},{"name":"chevrolet monza 2+2","cyl":8,"hp":110,"mpg":20,"origin":"USA","year":1975},{"name":"ford mustang ii","cyl":8,"hp":129,"mpg":13,"origin":"USA","year":1975},{"name":"toyota corolla","cyl":4,"hp":75,"mpg":29,"origin":"Japan","year":1975},{"name":"ford pinto","cyl":4,"hp":83,"mpg":23,"origin":"USA","year":1975},{"name":"amc gremlin","cyl":6,"hp":100,"mpg":20,"origin":"USA","year":1975},{"name":"pontiac astro","cyl":4,"hp":78,"mpg":23,"origin":"USA","year":1975},{"name":"toyota corona","cyl":4,"hp":96,"mpg":24,"origin":"Japan","year":1975},{"name":"volkswagen dasher","cyl":4,"hp":71,"mpg":25,"origin":"Europe","year":1975},{"name":"datsun 710","cyl":4,"hp":97,"mpg":24,"origin":"Japan","year":1975},{"name":"ford pinto","cyl":6,"hp":97,"mpg":18,"origin":"USA","year":1975},{"name":"volkswagen rabbit","cyl":4,"hp":70,"mpg":29,"origin":"Europe","year":1975},{"name":"amc pacer","cyl":6,"hp":90,"mpg":19,"origin":"USA","year":1975},{"name":"audi 100ls","cyl":4,"hp":95,"mpg":23,"origin":"Europe","year":1975},{"name":"peugeot 504","cyl":4,"hp":88,"mpg":23,"origin":"Europe","year":1975},{"name":"volvo 244dl","cyl":4,"hp":98,"mpg":22,"origin":"Europe","year":1975},{"name":"saab 99le","cyl":4,"hp":115,"mpg":25,"origin":"Europe","year":1975},{"name":"honda civic cvcc","cyl":4,"hp":53,"mpg":33,"origin":"Japan","year":1975},{"name":"fiat 131","cyl":4,"hp":86,"mpg":28,"origin":"Europe","year":1976},{"name":"opel 1900","cyl":4,"hp":81,"mpg":25,"origin":"Europe","year":1976},{"name":"capri ii","cyl":4,"hp":92,"mpg":25,"origin":"USA","year":1976},{"name":"dodge colt","cyl":4,"hp":79,"mpg":26,"origin":"USA","year":1976},{"name":"renault 12tl","cyl":4,"hp":83,"mpg":27,"origin":"Europe","year":1976},{"name":"chevrolet chevelle malibu classic","cyl":8,"hp":140,"mpg":17.5,"origin":"USA","year":1976},{"name":"dodge coronet brougham","cyl":8,"hp":150,"mpg":16,"origin":"USA","year":1976},{"name":"amc matador","cyl":8,"hp":120,"mpg":15.5,"origin":"USA","year":1976},{"name":"ford gran torino","cyl":8,"hp":152,"mpg":14.5,"origin":"USA","year":1976},{"name":"plymouth valiant","cyl":6,"hp":100,"mpg":22,"origin":"USA","year":1976},{"name":"chevrolet nova","cyl":6,"hp":105,"mpg":22,"origin":"USA","year":1976},{"name":"ford maverick","cyl":6,"hp":81,"mpg":24,"origin":"USA","year":1976},{"name":"amc hornet","cyl":6,"hp":90,"mpg":22.5,"origin":"USA","year":1976},{"name":"chevrolet chevette","cyl":4,"hp":52,"mpg":29,"origin":"USA","year":1976},{"name":"chevrolet woody","cyl":4,"hp":60,"mpg":24.5,"origin":"USA","year":1976},{"name":"vw rabbit","cyl":4,"hp":70,"mpg":29,"origin":"Europe","year":1976},{"name":"honda civic","cyl":4,"hp":53,"mpg":33,"origin":"Japan","year":1976},{"name":"dodge aspen se","cyl":6,"hp":100,"mpg":20,"origin":"USA","year":1976},{"name":"ford granada ghia","cyl":6,"hp":78,"mpg":18,"origin":"USA","year":1976},{"name":"pontiac ventura sj","cyl":6,"hp":110,"mpg":18.5,"origin":"USA","year":1976},{"name":"amc pacer d/l","cyl":6,"hp":95,"mpg":17.5,"origin":"USA","year":1976},{"name":"volkswagen rabbit","cyl":4,"hp":71,"mpg":29.5,"origin":"Europe","year":1976},{"name":"datsun b-210","cyl":4,"hp":70,"mpg":32,"origin":"Japan","year":1976},{"name":"toyota corolla","cyl":4,"hp":75,"mpg":28,"origin":"Japan","year":1976},{"name":"ford pinto","cyl":4,"hp":72,"mpg":26.5,"origin":"USA","year":1976},{"name":"volvo 245","cyl":4,"hp":102,"mpg":20,"origin":"Europe","year":1976},{"name":"plymouth volare premier v8","cyl":8,"hp":150,"mpg":13,"origin":"USA","year":1976},{"name":"peugeot 504","cyl":4,"hp":88,"mpg":19,"origin":"Europe","year":1976},{"name":"toyota mark ii","cyl":6,"hp":108,"mpg":19,"origin":"Japan","year":1976},{"name":"mercedes-benz 280s","cyl":6,"hp":120,"mpg":16.5,"origin":"Europe","year":1976},{"name":"cadillac seville","cyl":8,"hp":180,"mpg":16.5,"origin":"USA","year":1976},{"name":"chevy c10","cyl":8,"hp":145,"mpg":13,"origin":"USA","year":1976},{"name":"ford f108","cyl":8,"hp":130,"mpg":13,"origin":"USA","year":1976},{"name":"dodge d100","cyl":8,"hp":150,"mpg":13,"origin":"USA","year":1976},{"name":"honda Accelerationord cvcc","cyl":4,"hp":68,"mpg":31.5,"origin":"Japan","year":1977},{"name":"buick opel isuzu deluxe","cyl":4,"hp":80,"mpg":30,"origin":"USA","year":1977},{"name":"renault 5 gtl","cyl":4,"hp":58,"mpg":36,"origin":"Europe","year":1977},{"name":"plymouth arrow gs","cyl":4,"hp":96,"mpg":25.5,"origin":"USA","year":1977},{"name":"datsun f-10 hatchback","cyl":4,"hp":70,"mpg":33.5,"origin":"Japan","year":1977},{"name":"chevrolet caprice classic","cyl":8,"hp":145,"mpg":17.5,"origin":"USA","year":1977},{"name":"oldsmobile cutlass supreme","cyl":8,"hp":110,"mpg":17,"origin":"USA","year":1977},{"name":"dodge monaco brougham","cyl":8,"hp":145,"mpg":15.5,"origin":"USA","year":1977},{"name":"mercury cougar brougham","cyl":8,"hp":130,"mpg":15,"origin":"USA","year":1977},{"name":"chevrolet concours","cyl":6,"hp":110,"mpg":17.5,"origin":"USA","year":1977},{"name":"buick skylark","cyl":6,"hp":105,"mpg":20.5,"origin":"USA","year":1977},{"name":"plymouth volare custom","cyl":6,"hp":100,"mpg":19,"origin":"USA","year":1977},{"name":"ford granada","cyl":6,"hp":98,"mpg":18.5,"origin":"USA","year":1977},{"name":"pontiac grand prix lj","cyl":8,"hp":180,"mpg":16,"origin":"USA","year":1977},{"name":"chevrolet monte carlo landau","cyl":8,"hp":170,"mpg":15.5,"origin":"USA","year":1977},{"name":"chrysler cordoba","cyl":8,"hp":190,"mpg":15.5,"origin":"USA","year":1977},{"name":"ford thunderbird","cyl":8,"hp":149,"mpg":16,"origin":"USA","year":1977},{"name":"volkswagen rabbit custom","cyl":4,"hp":78,"mpg":29,"origin":"Europe","year":1977},{"name":"pontiac sunbird coupe","cyl":4,"hp":88,"mpg":24.5,"origin":"USA","year":1977},{"name":"toyota corolla liftback","cyl":4,"hp":75,"mpg":26,"origin":"Japan","year":1977},{"name":"ford mustang ii 2+2","cyl":4,"hp":89,"mpg":25.5,"origin":"USA","year":1977},{"name":"chevrolet chevette","cyl":4,"hp":63,"mpg":30.5,"origin":"USA","year":1977},{"name":"dodge colt m/m","cyl":4,"hp":83,"mpg":33.5,"origin":"USA","year":1977},{"name":"subaru dl","cyl":4,"hp":67,"mpg":30,"origin":"Japan","year":1977},{"name":"volkswagen dasher","cyl":4,"hp":78,"mpg":30.5,"origin":"Europe","year":1977},{"name":"datsun 810","cyl":6,"hp":97,"mpg":22,"origin":"Japan","year":1977},{"name":"bmw 320i","cyl":4,"hp":110,"mpg":21.5,"origin":"Europe","year":1977},{"name":"mazda rx-4","cyl":3,"hp":110,"mpg":21.5,"origin":"Japan","year":1977},{"name":"volkswagen rabbit custom diesel","cyl":4,"hp":48,"mpg":43.1,"origin":"Europe","year":1978},{"name":"ford fiesta","cyl":4,"hp":66,"mpg":36.1,"origin":"USA","year":1978},{"name":"mazda glc deluxe","cyl":4,"hp":52,"mpg":32.8,"origin":"Japan","year":1978},{"name":"datsun b210 gx","cyl":4,"hp":70,"mpg":39.4,"origin":"Japan","year":1978},{"name":"honda civic cvcc","cyl":4,"hp":60,"mpg":36.1,"origin":"Japan","year":1978},{"name":"oldsmobile cutlass salon brougham","cyl":8,"hp":110,"mpg":19.9,"origin":"USA","year":1978},{"name":"dodge diplomat","cyl":8,"hp":140,"mpg":19.4,"origin":"USA","year":1978},{"name":"mercury monarch ghia","cyl":8,"hp":139,"mpg":20.2,"origin":"USA","year":1978},{"name":"pontiac phoenix lj","cyl":6,"hp":105,"mpg":19.2,"origin":"USA","year":1978},{"name":"chevrolet malibu","cyl":6,"hp":95,"mpg":20.5,"origin":"USA","year":1978},{"name":"ford fairmont (auto)","cyl":6,"hp":85,"mpg":20.2,"origin":"USA","year":1978},{"name":"ford fairmont (man)","cyl":4,"hp":88,"mpg":25.1,"origin":"USA","year":1978},{"name":"plymouth volare","cyl":6,"hp":100,"mpg":20.5,"origin":"USA","year":1978},{"name":"amc concord","cyl":6,"hp":90,"mpg":19.4,"origin":"USA","year":1978},{"name":"buick century special","cyl":6,"hp":105,"mpg":20.6,"origin":"USA","year":1978},{"name":"mercury zephyr","cyl":6,"hp":85,"mpg":20.8,"origin":"USA","year":1978},{"name":"dodge aspen","cyl":6,"hp":110,"mpg":18.6,"origin":"USA","year":1978},{"name":"amc concord d/l","cyl":6,"hp":120,"mpg":18.1,"origin":"USA","year":1978},{"name":"chevrolet monte carlo landau","cyl":8,"hp":145,"mpg":19.2,"origin":"USA","year":1978},{"name":"buick regal sport coupe (turbo)","cyl":6,"hp":165,"mpg":17.7,"origin":"USA","year":1978},{"name":"ford futura","cyl":8,"hp":139,"mpg":18.1,"origin":"USA","year":1978},{"name":"dodge magnum xe","cyl":8,"hp":140,"mpg":17.5,"origin":"USA","year":1978},{"name":"chevrolet chevette","cyl":4,"hp":68,"mpg":30,"origin":"USA","year":1978},{"name":"toyota corona","cyl":4,"hp":95,"mpg":27.5,"origin":"Japan","year":1978},{"name":"datsun 510","cyl":4,"hp":97,"mpg":27.2,"origin":"Japan","year":1978},{"name":"dodge omni","cyl":4,"hp":75,"mpg":30.9,"origin":"USA","year":1978},{"name":"toyota celica gt liftback","cyl":4,"hp":95,"mpg":21.1,"origin":"Japan","year":1978},{"name":"plymouth sapporo","cyl":4,"hp":105,"mpg":23.2,"origin":"USA","year":1978},{"name":"oldsmobile starfire sx","cyl":4,"hp":85,"mpg":23.8,"origin":"USA","year":1978},{"name":"datsun 200-sx","cyl":4,"hp":97,"mpg":23.9,"origin":"Japan","year":1978},{"name":"audi 5000","cyl":5,"hp":103,"mpg":20.3,"origin":"Europe","year":1978},{"name":"volvo 264gl","cyl":6,"hp":125,"mpg":17,"origin":"Europe","year":1978},{"name":"saab 99gle","cyl":4,"hp":115,"mpg":21.6,"origin":"Europe","year":1978},{"name":"peugeot 604sl","cyl":6,"hp":133,"mpg":16.2,"origin":"Europe","year":1978},{"name":"volkswagen scirocco","cyl":4,"hp":71,"mpg":31.5,"origin":"Europe","year":1978},{"name":"honda Accelerationord lx","cyl":4,"hp":68,"mpg":29.5,"origin":"Japan","year":1978},{"name":"pontiac lemans v6","cyl":6,"hp":115,"mpg":21.5,"origin":"USA","year":1979},{"name":"mercury zephyr 6","cyl":6,"hp":85,"mpg":19.8,"origin":"USA","year":1979},{"name":"ford fairmont 4","cyl":4,"hp":88,"mpg":22.3,"origin":"USA","year":1979},{"name":"amc concord dl 6","cyl":6,"hp":90,"mpg":20.2,"origin":"USA","year":1979},{"name":"dodge aspen 6","cyl":6,"hp":110,"mpg":20.6,"origin":"USA","year":1979},{"name":"chevrolet caprice classic","cyl":8,"hp":130,"mpg":17,"origin":"USA","year":1979},{"name":"ford ltd landau","cyl":8,"hp":129,"mpg":17.6,"origin":"USA","year":1979},{"name":"mercury grand marquis","cyl":8,"hp":138,"mpg":16.5,"origin":"USA","year":1979},{"name":"dodge st. regis","cyl":8,"hp":135,"mpg":18.2,"origin":"USA","year":1979},{"name":"buick estate wagon (sw)","cyl":8,"hp":155,"mpg":16.9,"origin":"USA","year":1979},{"name":"ford country squire (sw)","cyl":8,"hp":142,"mpg":15.5,"origin":"USA","year":1979},{"name":"chevrolet malibu classic (sw)","cyl":8,"hp":125,"mpg":19.2,"origin":"USA","year":1979},{"name":"chrysler lebaron town @ country (sw)","cyl":8,"hp":150,"mpg":18.5,"origin":"USA","year":1979},{"name":"vw rabbit custom","cyl":4,"hp":71,"mpg":31.9,"origin":"Europe","year":1979},{"name":"maxda glc deluxe","cyl":4,"hp":65,"mpg":34.1,"origin":"Japan","year":1979},{"name":"dodge colt hatchback custom","cyl":4,"hp":80,"mpg":35.7,"origin":"USA","year":1979},{"name":"amc spirit dl","cyl":4,"hp":80,"mpg":27.4,"origin":"USA","year":1979},{"name":"mercedes benz 300d","cyl":5,"hp":77,"mpg":25.4,"origin":"Europe","year":1979},{"name":"cadillac eldorado","cyl":8,"hp":125,"mpg":23,"origin":"USA","year":1979},{"name":"peugeot 504","cyl":4,"hp":71,"mpg":27.2,"origin":"Europe","year":1979},{"name":"oldsmobile cutlass salon brougham","cyl":8,"hp":90,"mpg":23.9,"origin":"USA","year":1979},{"name":"plymouth horizon","cyl":4,"hp":70,"mpg":34.2,"origin":"USA","year":1979},{"name":"plymouth horizon tc3","cyl":4,"hp":70,"mpg":34.5,"origin":"USA","year":1979},{"name":"datsun 210","cyl":4,"hp":65,"mpg":31.8,"origin":"Japan","year":1979},{"name":"fiat strada custom","cyl":4,"hp":69,"mpg":37.3,"origin":"Europe","year":1979},{"name":"buick skylark limited","cyl":4,"hp":90,"mpg":28.4,"origin":"USA","year":1979},{"name":"chevrolet citation","cyl":6,"hp":115,"mpg":28.8,"origin":"USA","year":1979},{"name":"oldsmobile omega brougham","cyl":6,"hp":115,"mpg":26.8,"origin":"USA","year":1979},{"name":"pontiac phoenix","cyl":4,"hp":90,"mpg":33.5,"origin":"USA","year":1979},{"name":"vw rabbit","cyl":4,"hp":76,"mpg":41.5,"origin":"Europe","year":1980},{"name":"toyota corolla tercel","cyl":4,"hp":60,"mpg":38.1,"origin":"Japan","year":1980},{"name":"chevrolet chevette","cyl":4,"hp":70,"mpg":32.1,"origin":"USA","year":1980},{"name":"datsun 310","cyl":4,"hp":65,"mpg":37.2,"origin":"Japan","year":1980},{"name":"chevrolet citation","cyl":4,"hp":90,"mpg":28,"origin":"USA","year":1980},{"name":"ford fairmont","cyl":4,"hp":88,"mpg":26.4,"origin":"USA","year":1980},{"name":"amc concord","cyl":4,"hp":90,"mpg":24.3,"origin":"USA","year":1980},{"name":"dodge aspen","cyl":6,"hp":90,"mpg":19.1,"origin":"USA","year":1980},{"name":"audi 4000","cyl":4,"hp":78,"mpg":34.3,"origin":"Europe","year":1980},{"name":"toyota corona liftback","cyl":4,"hp":90,"mpg":29.8,"origin":"Japan","year":1980},{"name":"mazda 626","cyl":4,"hp":75,"mpg":31.3,"origin":"Japan","year":1980},{"name":"datsun 510 hatchback","cyl":4,"hp":92,"mpg":37,"origin":"Japan","year":1980},{"name":"toyota corolla","cyl":4,"hp":75,"mpg":32.2,"origin":"Japan","year":1980},{"name":"mazda glc","cyl":4,"hp":65,"mpg":46.6,"origin":"Japan","year":1980},{"name":"dodge colt","cyl":4,"hp":105,"mpg":27.9,"origin":"USA","year":1980},{"name":"datsun 210","cyl":4,"hp":65,"mpg":40.8,"origin":"Japan","year":1980},{"name":"vw rabbit c (diesel)","cyl":4,"hp":48,"mpg":44.3,"origin":"Europe","year":1980},{"name":"vw dasher (diesel)","cyl":4,"hp":48,"mpg":43.4,"origin":"Europe","year":1980},{"name":"audi 5000s (diesel)","cyl":5,"hp":67,"mpg":36.4,"origin":"Europe","year":1980},{"name":"mercedes-benz 240d","cyl":4,"hp":67,"mpg":30,"origin":"Europe","year":1980},{"name":"honda civic 1500 gl","cyl":4,"hp":67,"mpg":44.6,"origin":"Japan","year":1980},{"name":"subaru dl","cyl":4,"hp":67,"mpg":33.8,"origin":"Japan","year":1980},{"name":"vokswagen rabbit","cyl":4,"hp":62,"mpg":29.8,"origin":"Europe","year":1980},{"name":"datsun 280-zx","cyl":6,"hp":132,"mpg":32.7,"origin":"Japan","year":1980},{"name":"mazda rx-7 gs","cyl":3,"hp":100,"mpg":23.7,"origin":"Japan","year":1980},{"name":"triumph tr7 coupe","cyl":4,"hp":88,"mpg":35,"origin":"Europe","year":1980},{"name":"honda Accelerationord","cyl":4,"hp":72,"mpg":32.4,"origin":"Japan","year":1980},{"name":"plymouth reliant","cyl":4,"hp":84,"mpg":27.2,"origin":"USA","year":1982},{"name":"buick skylark","cyl":4,"hp":84,"mpg":26.6,"origin":"USA","year":1982},{"name":"dodge aries wagon (sw)","cyl":4,"hp":92,"mpg":25.8,"origin":"USA","year":1982},{"name":"chevrolet citation","cyl":6,"hp":110,"mpg":23.5,"origin":"USA","year":1982},{"name":"plymouth reliant","cyl":4,"hp":84,"mpg":30,"origin":"USA","year":1982},{"name":"toyota starlet","cyl":4,"hp":58,"mpg":39.1,"origin":"Japan","year":1982},{"name":"plymouth champ","cyl":4,"hp":64,"mpg":39,"origin":"USA","year":1982},{"name":"honda civic 1300","cyl":4,"hp":60,"mpg":35.1,"origin":"Japan","year":1982},{"name":"subaru","cyl":4,"hp":67,"mpg":32.3,"origin":"Japan","year":1982},{"name":"datsun 210","cyl":4,"hp":65,"mpg":37,"origin":"Japan","year":1982},{"name":"toyota tercel","cyl":4,"hp":62,"mpg":37.7,"origin":"Japan","year":1982},{"name":"mazda glc 4","cyl":4,"hp":68,"mpg":34.1,"origin":"Japan","year":1982},{"name":"plymouth horizon 4","cyl":4,"hp":63,"mpg":34.7,"origin":"USA","year":1982},{"name":"ford escort 4w","cyl":4,"hp":65,"mpg":34.4,"origin":"USA","year":1982},{"name":"ford escort 2h","cyl":4,"hp":65,"mpg":29.9,"origin":"USA","year":1982},{"name":"volkswagen jetta","cyl":4,"hp":74,"mpg":33,"origin":"Europe","year":1982},{"name":"honda prelude","cyl":4,"hp":75,"mpg":33.7,"origin":"Japan","year":1982},{"name":"toyota corolla","cyl":4,"hp":75,"mpg":32.4,"origin":"Japan","year":1982},{"name":"datsun 200sx","cyl":4,"hp":100,"mpg":32.9,"origin":"Japan","year":1982},{"name":"mazda 626","cyl":4,"hp":74,"mpg":31.6,"origin":"Japan","year":1982},{"name":"peugeot 505s turbo diesel","cyl":4,"hp":80,"mpg":28.1,"origin":"Europe","year":1982},{"name":"volvo diesel","cyl":6,"hp":76,"mpg":30.7,"origin":"Europe","year":1982},{"name":"toyota cressida","cyl":6,"hp":116,"mpg":25.4,"origin":"Japan","year":1982},{"name":"datsun 810 maxima","cyl":6,"hp":120,"mpg":24.2,"origin":"Japan","year":1982},{"name":"buick century","cyl":6,"hp":110,"mpg":22.4,"origin":"USA","year":1982},{"name":"oldsmobile cutlass ls","cyl":8,"hp":105,"mpg":26.6,"origin":"USA","year":1982},{"name":"ford granada gl","cyl":6,"hp":88,"mpg":20.2,"origin":"USA","year":1982},{"name":"chrysler lebaron salon","cyl":6,"hp":85,"mpg":17.6,"origin":"USA","year":1982},{"name":"chevrolet cavalier","cyl":4,"hp":88,"mpg":28,"origin":"USA","year":1982},{"name":"chevrolet cavalier wagon","cyl":4,"hp":88,"mpg":27,"origin":"USA","year":1982},{"name":"chevrolet cavalier 2-door","cyl":4,"hp":88,"mpg":34,"origin":"USA","year":1982},{"name":"pontiac j2000 se hatchback","cyl":4,"hp":85,"mpg":31,"origin":"USA","year":1982},{"name":"dodge aries se","cyl":4,"hp":84,"mpg":29,"origin":"USA","year":1982},{"name":"pontiac phoenix","cyl":4,"hp":90,"mpg":27,"origin":"USA","year":1982},{"name":"ford fairmont futura","cyl":4,"hp":92,"mpg":24,"origin":"USA","year":1982},{"name":"volkswagen rabbit l","cyl":4,"hp":74,"mpg":36,"origin":"Europe","year":1982},{"name":"mazda glc custom l","cyl":4,"hp":68,"mpg":37,"origin":"Japan","year":1982},{"name":"mazda glc custom","cyl":4,"hp":68,"mpg":31,"origin":"Japan","year":1982},{"name":"plymouth horizon miser","cyl":4,"hp":63,"mpg":38,"origin":"USA","year":1982},{"name":"mercury lynx l","cyl":4,"hp":70,"mpg":36,"origin":"USA","year":1982},{"name":"nissan stanza xe","cyl":4,"hp":88,"mpg":36,"origin":"Japan","year":1982},{"name":"honda Accelerationord","cyl":4,"hp":75,"mpg":36,"origin":"Japan","year":1982},{"name":"toyota corolla","cyl":4,"hp":70,"mpg":34,"origin":"Japan","year":1982},{"name":"honda civic","cyl":4,"hp":67,"mpg":38,"origin":"Japan","year":1982},{"name":"honda civic (auto)","cyl":4,"hp":67,"mpg":32,"origin":"Japan","year":1982},{"name":"datsun 310 gx","cyl":4,"hp":67,"mpg":38,"origin":"Japan","year":1982},{"name":"buick century limited","cyl":6,"hp":110,"mpg":25,"origin":"USA","year":1982},{"name":"oldsmobile cutlass ciera (diesel)","cyl":6,"hp":85,"mpg":38,"origin":"USA","year":1982},{"name":"chrysler lebaron medallion","cyl":4,"hp":92,"mpg":26,"origin":"USA","year":1982},{"name":"ford granada l","cyl":6,"hp":112,"mpg":22,"origin":"USA","year":1982},{"name":"toyota celica gt","cyl":4,"hp":96,"mpg":32,"origin":"Japan","year":1982},{"name":"dodge charger 2.2","cyl":4,"hp":84,"mpg":36,"origin":"USA","year":1982},{"name":"chevrolet camaro","cyl":4,"hp":90,"mpg":27,"origin":"USA","year":1982},{"name":"ford mustang gl","cyl":4,"hp":86,"mpg":27,"origin":"USA","year":1982},{"name":"vw pickup","cyl":4,"hp":52,"mpg":44,"origin":"Europe","year":1982},{"name":"dodge rampage","cyl":4,"hp":84,"mpg":32,"origin":"USA","year":1982},{"name":"ford ranger","cyl":4,"hp":79,"mpg":28,"origin":"USA","year":1982},{"name":"chevy s-10","cyl":4,"hp":82,"mpg":31,"origin":"USA","year":1982}];
+
+const originColor = d3.scaleOrdinal()
+  .domain(["USA", "Europe", "Japan"])
+  .range(["#e76f51", "#457b9d", "#2a9d8f"]);
+
+const margin = {top: 30, right: 30, bottom: 50, left: 55};
+const width = 760 - margin.left - margin.right;
+const height = 440 - margin.top - margin.bottom;
+
+const svg = d3.select("#chart");
+const g = svg.append("g").attr("transform", `translate(${margin.left},${margin.top})`);
+
+const x = d3.scaleLinear().domain([40, 240]).range([0, width]);
+const y = d3.scaleLinear().domain([5, 50]).range([height, 0]);
+
+const tooltip = d3.select("#tooltip");
+
+// state variables that control what gets drawn
+let scene = 0;                // which scene is showing (0, 1, or 2)
+let originFilter = "All";     // scene 3 only: which origin group is shown
+
+const sceneText = [
+  "Scene 1 of 3: Every car in the dataset, plotted by horsepower vs. miles per gallon. There is a clear tradeoff: as horsepower goes up, fuel economy goes down.",
+  "Scene 2 of 3: Splitting the same points by where the car was built tells a sharper story. Japanese cars (teal) cluster at low horsepower and high mpg, while American cars (orange) dominate the high horsepower, low mpg end of the chart.",
+  "Scene 3 of 3: Explore the data yourself. Use the dropdown to filter by country of origin, and hover over any point to see the exact model, horsepower, and mpg."
+];
+
+// axes look the same in every scene so the chart stays consistent
+function drawAxes() {
+  g.append("g")
+    .attr("transform", `translate(0,${height})`)
+    .call(d3.axisBottom(x));
+
+  g.append("g")
+    .call(d3.axisLeft(y));
+
+  g.append("text")
+    .attr("class", "axis-label")
+    .attr("x", width / 2)
+    .attr("y", height + 40)
+    .attr("text-anchor", "middle")
+    .text("Horsepower");
+
+  g.append("text")
+    .attr("class", "axis-label")
+    .attr("transform", "rotate(-90)")
+    .attr("x", -height / 2)
+    .attr("y", -40)
+    .attr("text-anchor", "middle")
+    .text("Miles per Gallon");
+}
+
+function drawLegend() {
+  const legendData = ["USA", "Europe", "Japan"];
+  const legend = g.append("g").attr("class", "legend").attr("transform", `translate(${width - 100},10)`);
+  legend.selectAll("circle")
+    .data(legendData)
+    .join("circle")
+    .attr("cx", 0)
+    .attr("cy", (d, i) => i * 18)
+    .attr("r", 5)
+    .attr("fill", d => originColor(d));
+  legend.selectAll("text")
+    .data(legendData)
+    .join("text")
+    .attr("x", 10)
+    .attr("y", (d, i) => i * 18 + 4)
+    .text(d => d);
+}
+
+function showTooltip(event, d) {
+  tooltip.style("display", "block")
+    .style("left", (event.pageX + 12) + "px")
+    .style("top", (event.pageY - 20) + "px")
+    .html(`<strong>${d.name}</strong><br>${d.origin}, ${d.year}, ${d.cyl} cyl<br>HP: ${d.hp} &nbsp; MPG: ${d.mpg}`);
+}
+function hideTooltip() {
+  tooltip.style("display", "none");
+}
+
+// scene 1: all cars in one color, just show the overall trend
+function drawScene1() {
+  drawAxes();
+
+  g.selectAll("circle.point")
+    .data(data)
+    .join("circle")
+    .attr("class", "point")
+    .attr("cx", d => x(d.hp))
+    .attr("cy", d => y(d.mpg))
+    .attr("r", 4)
+    .attr("fill", "#555")
+    .attr("opacity", 0.55)
+    .on("mouseover", showTooltip)
+    .on("mouseout", hideTooltip);
+
+  // dashed line + label pointing at the general trend
+  g.append("line")
+    .attr("x1", x(60)).attr("y1", y(40))
+    .attr("x2", x(220)).attr("y2", y(12))
+    .attr("stroke", "#999")
+    .attr("stroke-dasharray", "4 3");
+
+  g.append("text")
+    .attr("x", x(90))
+    .attr("y", y(43))
+    .attr("fill", "#333")
+    .attr("font-size", 12)
+    .attr("font-style", "italic")
+    .text("mpg falls as horsepower rises");
+}
+
+// scene 2: same points, now colored by origin to show the split
+function drawScene2() {
+  drawAxes();
+  drawLegend();
+
+  g.selectAll("circle.point")
+    .data(data)
+    .join("circle")
+    .attr("class", "point")
+    .attr("cx", d => x(d.hp))
+    .attr("cy", d => y(d.mpg))
+    .attr("r", 4)
+    .attr("fill", d => originColor(d.origin))
+    .attr("opacity", 0.75)
+    .on("mouseover", showTooltip)
+    .on("mouseout", hideTooltip);
+
+  svg.append("defs").append("marker")
+    .attr("id", "arrow")
+    .attr("viewBox", "0 0 10 10")
+    .attr("refX", 8).attr("refY", 5)
+    .attr("markerWidth", 6).attr("markerHeight", 6)
+    .attr("orient", "auto-start-reverse")
+    .append("path")
+    .attr("d", "M 0 0 L 10 5 L 0 10 z")
+    .attr("fill", "#333");
+
+  g.append("line")
+    .attr("x1", x(150)).attr("y1", y(38))
+    .attr("x2", x(90)).attr("y2", y(33))
+    .attr("stroke", "#333")
+    .attr("stroke-width", 1.5)
+    .attr("marker-end", "url(#arrow)");
+
+  g.append("text")
+    .attr("x", x(115))
+    .attr("y", y(41))
+    .attr("fill", "#333")
+    .attr("font-size", 12)
+    .attr("font-weight", "bold")
+    .text("Japanese cars: low hp, high mpg");
+
+  g.append("line")
+    .attr("x1", x(120)).attr("y1", y(15))
+    .attr("x2", x(180)).attr("y2", y(19))
+    .attr("stroke", "#333")
+    .attr("stroke-width", 1.5)
+    .attr("marker-end", "url(#arrow)");
+
+  g.append("text")
+    .attr("x", x(75))
+    .attr("y", y(13))
+    .attr("fill", "#333")
+    .attr("font-size", 12)
+    .attr("font-weight", "bold")
+    .text("American cars dominate high hp, low mpg");
+}
+
+// scene 3: let the user filter by origin and explore
+function drawScene3() {
+  drawAxes();
+  drawLegend();
+
+  const filtered = originFilter === "All"
+    ? data
+    : data.filter(d => d.origin === originFilter);
+
+  g.selectAll("circle.point")
+    .data(filtered, d => d.name + d.year)
+    .join("circle")
+    .attr("class", "point")
+    .attr("cx", d => x(d.hp))
+    .attr("cy", d => y(d.mpg))
+    .attr("r", 4)
+    .attr("fill", d => originColor(d.origin))
+    .attr("opacity", 0.75)
+    .on("mouseover", showTooltip)
+    .on("mouseout", hideTooltip);
+}
+
+// dropdown only shows up in scene 3
+function drawFilterRow() {
+  const container = d3.select("#filter-row");
+  container.html("");
+  if (scene !== 2) return;
+
+  container.append("label")
+    .attr("for", "originSelect")
+    .text("Filter by origin: ");
+
+  const select = container.append("select").attr("id", "originSelect");
+
+  const options = ["All", "USA", "Europe", "Japan"];
+  select.selectAll("option")
+    .data(options)
+    .join("option")
+    .attr("value", d => d)
+    .text(d => d);
+
+  select.property("value", originFilter);
+
+  // changing the dropdown updates originFilter and redraws
+  select.on("change", function() {
+    originFilter = this.value;
+    renderScene();
+  });
+}
+
+// clears the chart and draws whichever scene we're on
+const scenes = [drawScene1, drawScene2, drawScene3];
+
+function renderScene() {
+  g.selectAll("*").remove();
+  svg.selectAll("defs").remove();
+
+  d3.select("#scene-indicator").text(`Scene ${scene + 1} of ${scenes.length}`);
+  d3.select("#annotation-text").text(sceneText[scene]);
+
+  scenes[scene]();
+  drawFilterRow();
+
+  d3.select("#prevBtn").property("disabled", scene === 0);
+  d3.select("#nextBtn").property("disabled", scene === scenes.length - 1);
+}
+
+// Next / Back buttons move between scenes
+d3.select("#nextBtn").on("click", () => {
+  if (scene < scenes.length - 1) {
+    scene++;
+    renderScene();
+  }
+});
+d3.select("#prevBtn").on("click", () => {
+  if (scene > 0) {
+    scene--;
+    renderScene();
+  }
+});
+
+renderScene();
+</script>
+</body>
+</html>
